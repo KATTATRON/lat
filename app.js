@@ -612,6 +612,53 @@ const VOCAB = {
     ["eiusmodi", "", "derartig", "= huiusmodi"],
     ["Troia", "Troiae f.", "Troja"],
   ],
+  22: [
+    ["ira", "irae f.", "Zorn"],
+    ["moenia (Pl.)", "moenium n.", "(Stadt-)Mauern", "3. Dekl."],
+    ["altus/a/um", "", "1) hoch; 2) tief"],
+    ["ut (+ Konj.)", "", "dass; damit; sodass"],
+    ["Troiani (Pl.)", "Troianorum m.", "die Trojaner"],
+    ["tenere", "teneo 2, tenui, –", "halten"],
+    ["abstinere", "abstineo 2, abstinui, –", "(sich) fernhalten (von)"],
+    ["imperium", "imperii n.", "1) Befehl; 2) Herrschaft; 3) Reich"],
+    ["obtinere", "obtineo 2, obtinui, –", "innehaben, besitzen"],
+    ["incendere", "incendo 3, incendi, incensum", "anzünden"],
+    ["ne (+ Konj.)", "", "dass nicht; damit nicht"],
+    ["putare", "puto 1, putavi, -atum", "1) glauben; 2) halten für"],
+    ["interesse (+ Dat.)", "intersum, interfui, –", "beiwohnen, teilnehmen (an)"],
+    ["complures (m./f.)", "complura (n.)", "mehrere"],
+    ["caedere", "caedo 3, cecidi, caesum", "(fällen =) töten"],
+    ["deponere", "depono 3, deposui, depositum", "ablegen, weglegen"],
+    ["equus", "equi m.", "Pferd"],
+    ["trahere", "traho 3, traxi, tractum", "ziehen"],
+    ["magis (Adv.)", "", "mehr"],
+    ["preces (Pl.)", "precum f.", "die Bitten", "3. Dekl."],
+    ["aurum", "auri n.", "Gold"],
+    ["frater", "fratris m.", "Bruder"],
+    ["Apollo", "Apollinis m.", "Apoll"],
+  ],
+  23: [
+    ["Troianus/a/um", "", "trojanisch"],
+    ["Ulixes", "Ulixis m.", "Odysseus"],
+    ["etsi", "", "wenn auch, obwohl"],
+    ["firmus/a/um", "", "stark"],
+    ["numquam (Adv.)", "", "niemals"],
+    ["includere", "includo 3, inclusi, inclusum", "einschließen"],
+    ["cum (+ Konj.)", "", "1) als; 2) weil; 3) obwohl"],
+    ["apparere", "appareo 2, apparui, –", "erscheinen"],
+    ["intra (+ Akk.)", "", "innerhalb"],
+    ["favere (+ Dat.)", "faveo 2, favi, fautum", "begünstigen, bevorzugen"],
+    ["arx", "arcis f.", "Burg"],
+    ["victoria", "victoriae f.", "Sieg"],
+    ["vinum", "vini n.", "Wein"],
+    ["celebrare", "celebro 1, -avi, -atum", "feiern"],
+    ["universi/ae/a", "", "alle (gemeinsam)"],
+    ["interea (Adv.)", "", "inzwischen"],
+    ["redire", "redeo, redii, reditum", "zurückkehren"],
+    ["aperire", "aperio 4, aperui, apertum", "öffnen"],
+    ["flamma", "flammae f.", "Flamme"],
+    ["consumere", "consumo 3, consumpsi, consumptum", "1) vernichten; 2) verbrauchen"],
+  ],
 };
 
 const CSS = `
@@ -659,6 +706,12 @@ input.bad{border-color:var(--bad);background:#fdeeee}
 .mist .la{font-weight:700;font-family:Georgia,serif}
 .mist .you{color:var(--bad);font-size:.9rem}
 .mist .sol{color:var(--ok);font-size:.9rem}
+.pick{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;user-select:none}
+.pick:has(input:checked){border-color:var(--accent);background:#fbf1ee}
+.pick input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.pick b{display:block}
+.pick small{color:var(--muted)}
+button:disabled{cursor:not-allowed}
 .hint{color:var(--muted);font-size:.85rem;margin-top:10px;text-align:center}
 `;
 
@@ -778,8 +831,8 @@ function client(VOCAB) {
       <h1>Vocabularium</h1>
       <p class="sub">Latein-Vokabeltrainer · ${units.length} Units · ${total} Vokabeln</p>
       <div class="card">
-        <h2>Alle Units gemischt</h2>
-        <button class="big" id="all">Alle ${total} Vokabeln abfragen</button>
+        <h2>Units gemischt</h2>
+        <button class="big" id="all">Units auswählen &amp; gemischt abfragen</button>
         <label class="opt"><input type="checkbox" id="forms" ${askForms ? "checked" : ""}> Formen (2. Spalte) mit abfragen</label>
       </div>
       <div class="card">
@@ -792,11 +845,7 @@ function client(VOCAB) {
       askForms = e.target.checked;
       localStorage.setItem("askForms", askForms ? "1" : "0");
     };
-    document.getElementById("all").onclick = () => {
-      const items = [];
-      units.forEach((u) => VOCAB[u].forEach((v) => items.push(mk(v, u))));
-      start(items, "Alle Units");
-    };
+    document.getElementById("all").onclick = selectUnits;
     app.querySelectorAll("button.unit").forEach((b) => {
       b.onclick = () => {
         const u = Number(b.dataset.u);
@@ -805,12 +854,54 @@ function client(VOCAB) {
     });
   }
 
+  function selectUnits() {
+    state = null;
+    app.innerHTML = `
+      <h1>Units auswählen</h1>
+      <p class="sub">Wähle die Units, die gemischt abgefragt werden sollen.</p>
+      <div class="card">
+        <div class="row" style="margin-bottom:14px">
+          <button class="sec" id="selAll">Alle auswählen</button>
+          <button class="sec" id="selNone">Keine</button>
+        </div>
+        <div class="grid">
+          ${units.map((u) => `<label class="pick"><input type="checkbox" value="${u}" checked><span><b>Unit ${u}</b><small>${VOCAB[u].length} Vokabeln</small></span></label>`).join("")}
+        </div>
+      </div>
+      <button class="big" id="go"></button>
+      <div class="row" style="margin-top:10px"><button class="sec" id="back">Zurück</button></div>`;
+    const boxes = Array.from(app.querySelectorAll(".pick input"));
+    const go = document.getElementById("go");
+    const update = () => {
+      const sel = boxes.filter((b) => b.checked).map((b) => Number(b.value));
+      const n = sel.reduce((s, u) => s + VOCAB[u].length, 0);
+      go.disabled = !sel.length;
+      go.style.opacity = sel.length ? 1 : 0.5;
+      go.textContent = sel.length ? `Start · ${sel.length} Units · ${n} Vokabeln` : "Mindestens eine Unit auswählen";
+      return sel;
+    };
+    boxes.forEach((b) => (b.onchange = update));
+    document.getElementById("selAll").onclick = () => { boxes.forEach((b) => (b.checked = true)); update(); };
+    document.getElementById("selNone").onclick = () => { boxes.forEach((b) => (b.checked = false)); update(); };
+    document.getElementById("back").onclick = home;
+    go.onclick = () => {
+      const sel = update();
+      if (!sel.length) return;
+      const items = [];
+      sel.forEach((u) => VOCAB[u].forEach((v) => items.push(mk(v, u))));
+      const title = sel.length === units.length ? "Alle Units" : sel.length === 1 ? "Unit " + sel[0] : "Units " + sel.join(", ");
+      start(items, title);
+    };
+    update();
+  }
+
   function mk(v, u) {
     return { la: v[0], form: v[1] || "", de: v[2], note: v[3] || "", unit: u };
   }
 
   function start(items, title, isRepeat) {
-    state = { title, isRepeat: !!isRepeat, all: items, queue: shuffle(items), i: 0, right: 0, wrong: [], answered: false };
+    const mixed = new Set(items.map((x) => x.unit)).size > 1 || (isRepeat && state && state.mixed);
+    state = { title, mixed, isRepeat: !!isRepeat, all: items, queue: shuffle(items), i: 0, right: 0, wrong: [], answered: false };
     question();
   }
 
@@ -824,7 +915,7 @@ function client(VOCAB) {
       <div class="bar"><div style="width:${(state.i / n) * 100}%"></div></div>
       <div class="card">
         <div class="word">${esc(q.la)}</div>
-        <div class="note">${q.note ? esc(q.note) : ""}${state.title === "Alle Units" ? (q.note ? " · " : "") + "Unit " + q.unit : ""}</div>
+        <div class="note">${q.note ? esc(q.note) : ""}${state.mixed ? (q.note ? " · " : "") + "Unit " + q.unit : ""}</div>
         <div class="field">
           <label for="tr">Übersetzung</label>
           <input type="text" id="tr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Deutsche Bedeutung …">
@@ -913,6 +1004,7 @@ function client(VOCAB) {
     const title = state.title;
     const msg = pct === 100 ? "Optime! Alles richtig 🎉" : pct >= 80 ? "Bene! Sehr gut gemacht." : pct >= 50 ? "Nicht schlecht – wiederhole deine Fehler!" : "Weiter üben – das wird!";
     const all = state.all;
+    const mixed = state.mixed;
     app.innerHTML = `
       <h1>Ergebnis</h1>
       <p class="sub">${esc(title)}${state.isRepeat ? " · Fehler-Wiederholung" : ""}</p>
@@ -926,7 +1018,7 @@ function client(VOCAB) {
         <div class="row" style="margin-top:10px"><button class="sec" id="home">Zur Übersicht</button></div>
       </div>
       ${wrong.length ? `<div class="card"><h2>Deine Fehler</h2><ul class="mist">
-        ${wrong.map((q) => `<li><div class="la">${esc(q.la)}${title === "Alle Units" ? ` <small style="color:var(--muted);font-weight:400">(Unit ${q.unit})</small>` : ""}</div>
+        ${wrong.map((q) => `<li><div class="la">${esc(q.la)}${mixed ? ` <small style="color:var(--muted);font-weight:400">(Unit ${q.unit})</small>` : ""}</div>
           <div class="sol">${esc(q.de)}${q.form ? " · " + esc(q.form) : ""}</div></li>`).join("")}
       </ul></div>` : ""}`;
     const rep = document.getElementById("rep");
